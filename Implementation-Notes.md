@@ -207,7 +207,7 @@ um:students
     ldp:contains stu:727175, stu:727188;
     ldp:hasMemberRelation univ:students;
     ldp:membershipResource uni:umaine.
-
+```
 ### Get information about the /umaine/students container only
 
 ### Get the members of the the /umaine/students container, preferring the containment triples
