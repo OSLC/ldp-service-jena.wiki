@@ -3,54 +3,41 @@ This is the implementation of the ldp-service storage services (storage.js) usin
 
 These notes will focus on the HTTP POST, GET, PUT and DELETE methods needed to create LDP-RS, and LDPC resources, and get, add and remove members from LDPC basic and direct container interaction models.
 
+These methods are all implemented using the ldp-service/storage.js storage abstraction. ldp-service-jena is the storage.js concrete implementation on Fuseki, using SPARQL update.
+
+ldp-service and ldp-service-jena are implemented together in order to determine the design, use and a reference implementation of the storage.js abstraction.
+
 ## GET: function get(req, res, includeBody)
 
 includeBody is a boolean to determine if the body should be returned - resource.head calls get(req, res, false), resource.get calls get(req, res, true) to share the common code. The problem is that head still causes the resource to be read and deserialized, even though it isn't sent. This is inefficient, but may be necessary in order calculate the common headers and set the proper link headers for LDP containment.
 
-delegates the GET to the db.read(req.fullURL, function(err, document))
+#### db.read
 
-examines err to set status codes appropriately, does res.sendStatus() and returns if it can't continue.
+GET delegates to the db.read(req.fullURL, function(err, document)). This does a GET on the SPARQL update data endpoint, treating the resource URI as a SPARQL graph. 
+
+db.read also determines the interaction model from the triples for the resource: null for an LDP-RS resource, basicContainer, or directContainer. This information, along with the URI for the resource are stored as additional members of the document (an rdflib.js IndextedFormula) which also contains the parsed RDF triples. This is done in db.read because how the containment is implemented is determined by the storage implementation and not in the LDP service. 
+
+### Error handling
+
+Examines err to set status codes appropriately, does res.sendStatus() and returns if it can't continue.
 
 examines the request accept header to determine what serializer to use. Note the db may use its own request and accept header to interact with the underlying database, but that is database implementation specific and should not be exposed at this level
 
 ### adds common headers (GET, POST, OPTIONS):
 
 -   sets Allow header to GET, HEAD, DELETE, OPTIONS
+-   if it not a container, adds PUT to the allow header
 -   if the document is a container, 
+   -   sets response links type to the document interaction model
+   -   adds POST to the allow header
+   -   sets Accept-Post allowed media types (turtle, jsonld, json)
 
--   sets response links type to the document interaction model
--   adds POST to the allow header
--   sets Accept-Post allowed media types (turtle, jsonld, json)
-
--   if it not a container,
-
--   adds PUT to the allow header
 
 ### Inserts some calculated triples that aren't stored in the document: insertCalculatedTriples()
 
--   based on preferences, determines how members of a container should be handled. This information is not stored in the DirectContainer resource, a query is used on the membershipResource and hasMemberRelation properties to get the members..
--   handles the LDP container membership predicates for ldp:contains, or the LDP membership predicate
+Based on preferences, determines how members of a container should be handled. This information is not stored in the DirectContainer resource, a query is used on the membershipResource and hasMemberRelation properties to get the members.
 
-Questions:
-
--   what can be done with the Prefer heard regarding the containment triples and their representation?
-
-Prefer return=representation preference
-
-Client provides a hint to help the server form an appropriate response from potentially large containers.
-
-Server uses the Preferences-Applied header to indicate what it did.
-
-Representation can be include or omit, and currently the URLs provided only apply to LDPCs
-
-Prefer: return=representation; include="http://www.w3.org/ns/ldp#PreferMinimalContainer"
-
-
--   where are the containment triples stored for a DirectContainer - in the domain specific properties, the DirectContainer ldp:members, or both? Only the domain specific properties.
-
-The Fuseki implementation stores the members in the domain specific properties for a DirectConotainer. It then uses a SPARQL query to calculate the LDPC member resources.
-
--   What triples are dynamically calculated and how?
+Handles the LDP container membership predicates for ldp:contains, or the LDP membership predicate.
 
 There are two sets of triples added: 
 
@@ -61,6 +48,30 @@ There are two sets of triples added: 
 
 What should be stored depends on what users are more likely to GET. This is probably the domain specific vocabulary, not LDP.
 
+Determine if the resource is a BasicContainer or DirectContainer using the document.interactionModel set when the resource was read.
+
+Determine what the client wants returned using the Prefer header. The Client provides a hint to help the server form an appropriate response from potentially large containers. The Server uses the Preferences-Applied header to indicate what it did.
+
+Representation can be include or omit, and currently the URLs provided only apply to LDPCs
+
+`Prefer: return=representation; include="http://www.w3.org/ns/ldp#PreferMinimalContainer"`
+
+Prefer header options
+-   no prefer header: include the container properties and its containment and/or membership triples
+-   prefer ldp:PreferMinimalContainer: include just the container properties
+-   prefer ldp:PreferContainment - the ldp:contains members of a BasicContainer
+-   prefer ldp:PreferMembership - the calculated ldp:member triples for a DirectContainer
+
+Use db.getMembershipTriples to get the membership triples for a DirectContainer if needed based on the prefer header.
+
+Remove the containment triples from a BasicContainer if ldp:PreferMinialContainer is specified.
+
+#### db.getMembershipTriples(container, callback(err, members))
+
+The Fuseki implementation stores the members in the domain specific properties for a DirectConotainer. This storage.js function uses a SPARQL query to calculate the LDPC member resources.
+
+### Finish up and send the serialized result
+
 serialize the document (a reflib.js IndexedFormula) based on the content type. Uses rdflib to handle the serialization.
 
 handle Preference-Applied header
@@ -69,18 +80,8 @@ generates an eTag and writes the ETag and Content-Type headers.
 
 if includeBody is true, does res.end(newBuffer(content), 'utf-8') to send the response body. otherwise just does res.end.
 
-## insertCalculatedTriples 
 
-Determine if the resource is a BasicContainer or DirectContainer.
-
-Determine what the client wants returned using the Prefer header:
-
--   no prefer header: include the container properties and its containment and/or membership triples
--   prefer ldp:PreferMinimalContainer: include just the container properties
--   prefer ldp:PreferContainment - the ldp:contains members of a BasicContainer
--   prefer ldp:PreferMembership - the calculated ldp:member triples for a DirectContainer
-
-## examples:
+## Examples:
 
 ### GET an LDP-RS: the University of Maine University
 
@@ -213,4 +214,3 @@ um:students
 ### Get the members of the the /umaine/students container, preferring the containment triples
 
 ### Get the members of the the /umaine/students container, preferring the membership triples
-
