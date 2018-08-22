@@ -210,7 +210,55 @@ um:students
     ldp:membershipResource uni:umaine.
 ```
 ### Get information about the /umaine/students container only
+```
+curl --request GET  --url http://localhost:3000/univ/umaine/students  --header 'Accept: text/turtle'  --header 'Prefer: return=representation; include="http://www.w3.org/ns/ldp#PreferMinimalContainer"'
+@prefix : <#>.
+@prefix univ: <http://university.org/ns/edu#>.
+@prefix um: <http://localhost:3000/univ/umaine/>.
+@prefix ldp: <http://www.w3.org/ns/ldp#>.
+@prefix uni: <http://localhost:3000/univ/>.
+
+um:students
+    a ldp:DirectContainer;
+    ldp:hasMemberRelation univ:students;
+    ldp:membershipResource uni:umaine.
+```
 
 ### Get the members of the the /umaine/students container, preferring the containment triples
+```
+curl --request GET  --url http://localhost:3000/univ/umaine/students  --header 'Accept: text/turtle'  --header 'Prefer: return=representation; include="http://www.w3.org/ns/ldp#PreferContainment"'
+@prefix : <#>.
+@prefix univ: <http://university.org/ns/edu#>.
+@prefix uni: <http://localhost:3000/univ/>.
+@prefix stu: <http://localhost:3000/univ/umaine/students/>.
+@prefix um: <http://localhost:3000/univ/umaine/>.
+@prefix ldp: <http://www.w3.org/ns/ldp#>.
+
+uni:umaine univ:students stu:727175, stu:727188 .
+
+um:students
+    a ldp:DirectContainer;
+    ldp:contains stu:727175, stu:727188;
+    ldp:hasMemberRelation univ:students;
+    ldp:membershipResource uni:umaine.
+```
 
 ### Get the members of the the /umaine/students container, preferring the membership triples
+
+```
+curl --request GET  --url http://localhost:3000/univ/umaine/students  --header 'Accept: text/turtle'  --header 'Prefer: return=representation; include="http://www.w3.org/ns/ldp#PreferMembership"'
+@prefix : <#>.
+@prefix univ: <http://university.org/ns/edu#>.
+@prefix uni: <http://localhost:3000/univ/>.
+@prefix stu: <http://localhost:3000/univ/umaine/students/>.
+@prefix um: <http://localhost:3000/univ/umaine/>.
+@prefix ldp: <http://www.w3.org/ns/ldp#>.
+
+uni:umaine univ:students stu:727175, stu:727188 .
+
+um:students
+    a ldp:DirectContainer;
+    ldp:contains stu:727175, stu:727188;
+    ldp:hasMemberRelation univ:students;
+    ldp:membershipResource uni:umaine.
+```
