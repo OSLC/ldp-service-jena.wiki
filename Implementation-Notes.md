@@ -281,3 +281,14 @@ um:students
     ldp:hasMemberRelation univ:students;
     ldp:membershipResource uni:umaine.
 ```
+
+## HEAD
+
+Works without any change. Does a GET, but doesn't return the body.
+
+## OPTIONS
+
+Works without any change. Simply does a db.read and uses the content to set the headers, same as GET.
+
+## DELETE
+
