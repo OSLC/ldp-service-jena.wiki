@@ -292,3 +292,53 @@ Works without any change. Simply does a db.read and uses the content to set the 
 
 ## DELETE
 
+does a DELETE of the graph:
+
+`DELETE http://localhost:3030/univ/data?graph=http://localhost:3030/univ/umaine `
+
+## PUT
+
+parse the entity request body
+read the resource and check its etag
+uses putUpdate to update an existing resource
+uses putCreate to create a new resource.
+- [x] are both of these needed? putCreate creates the membershipResource for a DirectContainer if it doesn’t already exist. putUpdate is either not allowed, or it removes membership triples before updating a DirectContainer. Yes they are both needed.
+
+### updateInteractionModel
+default to ldp.RDFSource
+search for document.uri rdf:type ldp:BasicContainer or ldp:DirectContainer and set the document.interactionModel accordingly
+if its a direct container, set document.membershipResourcer and document.hasMemberRelation or isMemberOfRelation
+Don’t override the interaction model if its already set.
+
+### putCreate
+updates the interaction model for the document based on the entity request body 
+adjusts the interaction model based on Link headers
+- [ ] default interaction model should be ldp.RDFSource, not null? maybe only if the Link header says its and LDP-RS
+checks for valid membership triple pattern, if DirectContainer, must have membershipResource and one of hasMemberRelation or isMemberOfRelation
+calls db.update to update the document.
+creates the membership resource if the entity request body is a DirectContainer if necessary so POST methods will work
+
+I simplified putCreate to not create the membershipResource. It might often be already created. Doing it as a side-effect of PUT to create a DirectContainer would not provide a reasonable entity request body to initialize it. So there's little point in creating it here.
+
+### putUpdate
+Sets the allow header based on the interaction model and sends 405, putUpdate not allowed on a Container.
+- [x] this would mean you can’t update the membershipResource or hasMemberRelation properties on a DirectContainer.
+adds the containment triples for containers, then serializes the result in order to calculate the ETag. Rather use POST to effect the containment of an LDPC.
+- [x] why is this being done? wasn’t an error returned to disallow PUT on a container? doesn’t appear to be needed, perhaps this represents incremental code where the error check was added after PUT on an LDPC was already implemented. Not supporting PUT to update an LDPC is after all a should, not must.
+- [x] Does LDP spec allow PUT on a Container? No. Section 5.2.4 HTTP PUT says LDP servers should not allot HTTP PUT to update an LDPC’s containment triples. It should respond with 409 (conflict)
+
+## POST
+
+calls db.findContainer. - this can be db.read since it already sets the interactionModel
+returns an error if its not a container, LDP only allows POST on containers
+determines the Content-Type
+calls assignURI using the POST URL and the Slug header to assign the URL for the new resource
+parses the entity request body
+
+- [ ] Handling of err vs. status code is not consistent. storage.js isn’t necessarily HTTP, so it might have error codes that don’t correspond to HTTP status codes. On the other hand, since storage and HTTP are both essentially CRUD, the same status codes might be used for both. And other errors, say from parsing or serializing, can be statusCode 500. So be consistent, any err returned from a callback should be considered an HTTP status code.
+
+
+
+
+
+
